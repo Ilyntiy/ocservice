@@ -1,6 +1,266 @@
 # ocnames — shared helpers for ocservice scripts (sourced, not executed) — https://github.com/Ilyntiy/ocservice
+# shellcheck shell=bash
 
 NAME_RE='^[a-zA-Z0-9_-]+$'
+
+version_ge() {
+  [[ $(printf '%s\n' "$2" "$1" | sort -V | head -n1) == "$2" ]]
+}
+
+ocservice_version() {
+  local v=
+  [[ -r $DIR/VERSION ]] && IFS= read -r v < "$DIR/VERSION"
+  [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9]+)?$ ]] && echo "$v"
+  return 0
+}
+
+ocserv_version() {
+  "$OCCTL" --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1
+}
+
+easyrsa_version() {
+  [[ -n $EASYRSA_DIR && -x $EASYRSA_DIR/easyrsa ]] || return 0
+  "$EASYRSA_DIR/easyrsa" --version 2>/dev/null \
+    | sed -nE 's/^Version:[[:space:]]+([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n1
+}
+
+easyrsa_setup() {
+  local v
+  v=$(easyrsa_version)
+  _ER_REVOKE=revoke
+  _ER_PASSIN=0
+  _ER_PROMPTS=0
+  _CA_PASS=
+  if [[ -n $v ]]; then
+    version_ge "$v" 3.2.2 && _ER_REVOKE=revoke-issued
+    version_ge "$v" 3.0.7 && _ER_PASSIN=1
+  fi
+  return 0
+}
+
+ca_unlock() {
+  local key=$EASYRSA_DIR/pki/private/ca.key pass try
+  _CA_PASS=
+  if [[ ! -e $key ]]; then
+    echo "❌ CA key not found: $key — certificates cannot be issued or revoked on this server."
+    return 1
+  fi
+  if [[ ! -r $key ]]; then
+    echo "❌ Cannot read $key — check its owner and permissions."
+    return 1
+  fi
+  "$OPENSSL" pkey -in "$key" -passin pass: -noout >/dev/null 2>&1 && return 0
+  if ! grep -q 'ENCRYPTED' -- "$key"; then
+    echo "❌ $key is not a valid private key."
+    return 1
+  fi
+  if (( ! _ER_PASSIN )); then
+    echo "ℹ️  The CA key is encrypted; easy-rsa will ask for its passphrase."
+    _ER_PROMPTS=1
+    return 0
+  fi
+  for try in 1 2 3; do
+    read -rsp "CA key passphrase: " pass
+    echo
+    if OCS_CA_PASS=$pass "$OPENSSL" pkey -in "$key" -passin env:OCS_CA_PASS -noout >/dev/null 2>&1; then
+      _CA_PASS=$pass
+      return 0
+    fi
+    (( try < 3 )) && echo "❌ Wrong passphrase, try again."
+  done
+  echo "❌ Wrong passphrase."
+  return 1
+}
+
+_easyrsa_exec() {
+  local passin=()
+  [[ -n $_CA_PASS ]] && passin=(--passin=env:OCS_CA_PASS)
+  cd "$EASYRSA_DIR" || exit 1
+  OCS_CA_PASS=$_CA_PASS EASYRSA_BATCH=1 EASYRSA_NO_INLINE=1 ./easyrsa "${passin[@]}" "$@"
+}
+
+easyrsa_run() {
+  local out rc
+  if (( _ER_PROMPTS )); then
+    ( _easyrsa_exec "$@" )
+    return
+  fi
+  out=$( _easyrsa_exec "$@" 2>&1 )
+  rc=$?
+  (( rc == 0 )) || printf '%s\n' "$out"
+  return "$rc"
+}
+
+easyrsa_revoke() {
+  easyrsa_run "$_ER_REVOKE" "$1" "$2"
+}
+
+remove_line() {
+  local file=$1 tmp
+  [[ -f $file ]] || return 0
+  tmp=$(mktemp "$file.XXXXXX")
+  awk -v k="$2" -v mode="$3" '(mode == "cache") ? index($0, k "|") != 1 : $0 != k' "$file" > "$tmp"
+  chmod --reference="$file" -- "$tmp"
+  mv -- "$tmp" "$file"
+}
+
+export_p12() {
+  local user=$1 legacy=() tmp
+  case $("$OPENSSL" version) in
+    "OpenSSL 1."*|LibreSSL*) ;;
+    *) legacy=(-legacy) ;;
+  esac
+  P12_PASSWORD=$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "$PASSWORD_LENGTH")
+  tmp=$(mktemp "$VPN_CLIENTS_DIR/.$user.p12.XXXXXX") || return 1
+  if ! P12_PASS=$P12_PASSWORD "$OPENSSL" pkcs12 -export \
+      -in "$EASYRSA_DIR/pki/issued/$user.crt" \
+      -inkey "$EASYRSA_DIR/pki/private/$user.key" \
+      -name "$user" \
+      -certfile "$EASYRSA_DIR/pki/ca.crt" \
+      -caname "$SERVER_NAME" \
+      -out "$tmp" \
+      -passout env:P12_PASS \
+      -macalg sha1 \
+      "${legacy[@]}"; then
+    rm -f -- "$tmp"
+    return 1
+  fi
+  mv -f -- "$tmp" "$VPN_CLIENTS_DIR/$user.p12"
+}
+
+shred_client_key() {
+  local f
+  for f in "$EASYRSA_DIR/pki/private/$1.key" "$EASYRSA_DIR/pki/inline/private/$1.inline" "$EASYRSA_DIR/pki/inline/$1.inline"; do
+    [[ -f $f ]] && grep -q "PRIVATE KEY" -- "$f" && shred -u -- "$f"
+  done
+  return 0
+}
+
+check_user_config() {
+  LC_ALL=C awk '
+    function trim(s) { sub(/^[ \t\r\v\f]+/, "", s); sub(/[ \t\r\v\f]+$/, "", s); return s }
+    function cut_comment(s,    i, c, prev) {
+      prev = 0
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (prev && c == "#") return substr(s, 1, i - 1)
+        prev = (c ~ /[ \t\r\v\f]/)
+      }
+      return s
+    }
+    function sanitize(s) { gsub(/^[ \t\r\v\f"]+|[ \t\r\v\f"]+$/, "", s); return s }
+    function uint_ok(s, max) { return s ~ /^[ \t]*\+?[0-9]+$/ && s + 0 <= max }
+    function ip4_ok(s,    n, a, i) {
+      n = split(s, a, ".")
+      if (n != 4) return 0
+      for (i = 1; i <= 4; i++) if (a[i] !~ /^(0|[1-9][0-9]?[0-9]?)$/ || a[i] + 0 > 255) return 0
+      return 1
+    }
+    function ip6_ok(s,    parts, n, left, right, ln, rn, groups, i, l, r, last) {
+      n = split(s, parts, "::")
+      if (n > 2) return 0
+      if (n == 2) { left = parts[1]; right = parts[2] } else { left = s; right = "" }
+      ln = (left == "") ? 0 : split(left, l, ":")
+      rn = (right == "") ? 0 : split(right, r, ":")
+      groups = 0
+      for (i = 1; i <= ln; i++) {
+        if (l[i] ~ /^[0-9a-fA-F][0-9a-fA-F]?[0-9a-fA-F]?[0-9a-fA-F]?$/) groups++
+        else if (i == ln && rn == 0 && n == 1 && ip4_ok(l[i])) groups += 2
+        else return 0
+      }
+      for (i = 1; i <= rn; i++) {
+        if (r[i] ~ /^[0-9a-fA-F][0-9a-fA-F]?[0-9a-fA-F]?[0-9a-fA-F]?$/) groups++
+        else if (i == rn && ip4_ok(r[i])) groups += 2
+        else return 0
+      }
+      if (n == 2) return groups <= 7
+      return groups == 8
+    }
+    function route_ok(v,    p, addr, pre) {
+      if (v == "default") return 1
+      p = index(v, "/")
+      if (p == 0) return 0
+      addr = substr(v, 1, p - 1); pre = substr(v, p + 1)
+      if (index(v, ":")) return ip6_ok(addr) && uint_ok(pre, 128)
+      if (!ip4_ok(addr)) return 0
+      if (index(pre, ".")) return ip4_ok(pre)
+      return uint_ok(pre, 32)
+    }
+    function out(t, msg) { printf "%s|%d|%s\n", t, NR, msg }
+    function handle(name, raw,    v) {
+      if (section != "") {
+        if (!warned_section[section]++) out("W", "options under [" section "] are ignored by ocserv")
+        return
+      }
+      v = sanitize(raw)
+      if (name in BOOL) {
+        if (tolower(v) !~ /^(true|yes|false|no)$/) out("W", name " = \"" v "\" is read as false")
+      } else if (name in NUM) {
+        if (v !~ /^-?[0-9]+$/) out("W", name " = \"" v "\" is not a number — read as " (v + 0))
+      } else if (name == "net-priority") {
+        if (v !~ /^(0x[0-9a-fA-F]+|[0-9]+)$/) out("W", name " = \"" v "\" is not a number")
+      } else if (name in ROUTE) {
+        if (!route_ok(v)) { out("E", name " = \"" v "\" — use default or address/prefix"); stop = 1 }
+      } else if (name == "explicit-ipv4") {
+        if (!ip4_ok(v)) out("W", name " = \"" v "\" is not an IPv4 address")
+      } else if (name == "explicit-ipv6") {
+        if (!ip6_ok(v)) out("W", name " = \"" v "\" is not an IPv6 address")
+      } else if (name == "restrict-user-to-ports") {
+        out("W", name " syntax is not checked by ocservice — ocserv rejects the login if it is wrong")
+      } else if (!(name in STR)) {
+        out("W", "unknown option \"" name "\" — ignored by ocserv")
+      }
+    }
+    BEGIN {
+      split("no-udp restrict-user-to-routes tunnel-all-dns deny-roaming client-bypass-protocol", a, " "); for (i in a) BOOL[a[i]]
+      split("ipv6-subnet-prefix rx-data-per-sec tx-data-per-sec stats-report-time session-timeout mtu dpd mobile-dpd idle-timeout mobile-idle-timeout keepalive max-same-clients", a, " "); for (i in a) NUM[a[i]]
+      split("route no-route iroute", a, " "); for (i in a) ROUTE[a[i]]
+      split("split-dns dns ipv4-dns ipv6-dns nbns ipv4-nbns ipv6-nbns ipv4-network ipv4-netmask ipv6-network hostname user-profile", a, " "); for (i in a) STR[a[i]]
+      prev = ""; section = ""; stop = 0
+      BOM = sprintf("%c%c%c", 239, 187, 191)
+    }
+    {
+      if (stop) exit
+      line = $0
+      if (NR == 1 && substr(line, 1, 3) == BOM) line = substr(line, 4)
+      if (length(line) >= 2047) { out("E", "line is longer than 2046 characters"); exit }
+      lead = match(line, /[^ \t\r\v\f]/)
+      if (lead == 0) next
+      start = trim(line)
+      c = substr(start, 1, 1)
+      if (c == ";" || c == "#") next
+      if (prev != "" && lead > 1) {
+        val = trim(cut_comment(start))
+        out("W", "indented line continues \"" prev "\" — ocserv reads \"" val "\" as its value")
+        handle(prev, val)
+        next
+      }
+      if (c == "[") {
+        body = cut_comment(substr(start, 2))
+        p = index(body, "]")
+        if (p == 0) { out("E", "section header without ]"); exit }
+        section = substr(body, 1, p - 1); prev = ""
+        next
+      }
+      body = cut_comment(start)
+      p = match(body, /[=:]/)
+      if (p == 0) { out("E", "expected \"option = value\""); exit }
+      name = trim(substr(body, 1, p - 1))
+      val = trim(substr(body, p + 1))
+      prev = name
+      handle(name, val)
+    }
+  ' "$1"
+}
+
+cert_cache_set() {
+  local user=$1 dates start end
+  dates=$("$OPENSSL" x509 -in "$EASYRSA_DIR/pki/issued/$user.crt" -noout -startdate -enddate) || return 1
+  start=$(date -d "$(sed -n 's/^notBefore=//p' <<< "$dates")" +%Y-%m-%d)
+  end=$(date -d "$(sed -n 's/^notAfter=//p' <<< "$dates")" +%Y-%m-%d)
+  remove_line "$CERT_CACHE_FILE" "$user" cache
+  echo "$user|$start|$end" >> "$CERT_CACHE_FILE"
+}
 
 pick_username() {
   local choice
@@ -13,7 +273,7 @@ pick_username() {
   echo "  2 — Enter manually"
   echo
   while true; do
-    read -rp "Select option [1]: " choice
+    read -rp "Select option [1]: " choice || exit 1
     case ${choice:-1} in
       1) _pick_from_pool; return ;;
       2) _enter_manually; return ;;
@@ -85,7 +345,7 @@ _pick_from_pool() {
 _enter_manually() {
   _build_used_set
   while true; do
-    read -rp "Username: " USERNAME
+    read -rp "Username: " USERNAME || exit 1
     if [[ -z $USERNAME ]]; then
       echo "Error: username cannot be empty."
     elif [[ ! $USERNAME =~ $NAME_RE ]]; then
@@ -109,10 +369,9 @@ $max_line
 
 ## Network
 
-# Assign static IP address (use /30 subnet trick — set odd address, server uses next even)
-# Uncomment both lines together
-# ipv4-network = 10.18.18.0
-# explicit-ipv4 = 10.18.18.X
+# Static IPv4 address: a free address inside ocserv's ipv4-network,
+# except the network address + 1, which the server uses
+# explicit-ipv4 = <address>
 
 ## Transport
 

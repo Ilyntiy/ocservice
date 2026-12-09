@@ -8,6 +8,9 @@ source "$DIR/ocservice.conf"
 # shellcheck source=ocnames
 source "$DIR/ocnames" || exit 1
 
+easyrsa_setup
+ca_unlock || exit 1
+
 pick_username
 if [[ -e $EASYRSA_DIR/pki/issued/$USERNAME.crt ]]; then
   echo "Error: certificate for '$USERNAME' already exists."
@@ -15,62 +18,41 @@ if [[ -e $EASYRSA_DIR/pki/issued/$USERNAME.crt ]]; then
 fi
 
 while true; do
-  read -rp "Certificate validity in days [365]: " CERT_DAYS
+  read -rp "Certificate validity in days [365]: " CERT_DAYS || exit 1
   CERT_DAYS=${CERT_DAYS:-365}
   [[ $CERT_DAYS =~ ^[1-9][0-9]*$ ]] && break
   echo "Error: enter a positive number of days."
 done
 
 while true; do
-  read -rp "Max simultaneous connections (0 = unlimited) [0]: " MAX_CONN
+  read -rp "Max simultaneous connections (0 = unlimited) [0]: " MAX_CONN || exit 1
   MAX_CONN=${MAX_CONN:-0}
   [[ $MAX_CONN =~ ^(0|[1-9][0-9]*)$ ]] && break
   echo "Error: enter a number (0 = unlimited)."
 done
 
-cd "$EASYRSA_DIR" || { echo "Error: easy-rsa directory not found: $EASYRSA_DIR"; exit 1; }
-
 echo "Generating certificate..."
-if ! EASYRSA_CERT_EXPIRE=$CERT_DAYS ./easyrsa build-client-full "$USERNAME" nopass; then
+if ! EASYRSA_CERT_EXPIRE=$CERT_DAYS easyrsa_run build-client-full "$USERNAME" nopass; then
   echo "Error: certificate generation failed."
   exit 1
 fi
-
-# OpenSSL 3+ defaults to AES/PBKDF2 in PKCS#12, which some mobile clients cannot import
-legacy=()
-case $("$OPENSSL" version) in
-  "OpenSSL 1."*|LibreSSL*) ;;
-  *) legacy=(-legacy) ;;
-esac
-
-PASSWORD=$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "$PASSWORD_LENGTH")
-
-if ! (umask 077; P12_PASS=$PASSWORD "$OPENSSL" pkcs12 -export \
-      -in "pki/issued/$USERNAME.crt" \
-      -inkey "pki/private/$USERNAME.key" \
-      -name "$USERNAME" \
-      -certfile pki/ca.crt \
-      -caname "$SERVER_NAME" \
-      -out "$VPN_CLIENTS_DIR/$USERNAME.p12" \
-      -passout env:P12_PASS \
-      -macalg sha1 \
-      "${legacy[@]}"); then
-  echo "Error: .p12 export failed. The private key is kept in $EASYRSA_DIR/pki/private/."
-  exit 1
-fi
-
-shred -u -- "pki/private/$USERNAME.key"
-for f in "pki/inline/private/$USERNAME.inline" "pki/inline/$USERNAME.inline"; do
-  [[ -f $f ]] && grep -q "PRIVATE KEY" -- "$f" && shred -u -- "$f"
-done
+echo "✅ Certificate issued."
 
 write_config_per_user "$USERNAME" "$MAX_CONN"
-
-dates=$("$OPENSSL" x509 -in "pki/issued/$USERNAME.crt" -noout -startdate -enddate)
+cert_cache_set "$USERNAME"
+dates=$("$OPENSSL" x509 -in "$EASYRSA_DIR/pki/issued/$USERNAME.crt" -noout -startdate -enddate)
 START=$(sed -n 's/^notBefore=//p' <<< "$dates")
 END=$(sed -n 's/^notAfter=//p' <<< "$dates")
-echo "$USERNAME|$(date -d "$START" +%Y-%m-%d)|$(date -d "$END" +%Y-%m-%d)" >> "$CERT_CACHE_FILE"
 echo "[cert-created] $(date '+%Y-%m-%d %H:%M') | $USERNAME | $START -> $END" >> "$USER_HISTORY"
+
+if ! export_p12 "$USERNAME"; then
+  echo "Error: .p12 export failed. The private key is kept in $EASYRSA_DIR/pki/private/."
+  echo "Retry from User Management Center: select '$USERNAME' → Export .p12."
+  read -rp "Press Enter to return to menu..." _
+  exit 1
+fi
+shred_client_key "$USERNAME"
+PASSWORD=$P12_PASSWORD
 
 echo
 echo "================================================"

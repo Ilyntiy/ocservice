@@ -5,6 +5,8 @@ DIR=$(dirname "$(realpath "$0")")
 [[ -f $DIR/ocservice.conf ]] || { echo "Error: $DIR/ocservice.conf not found. Run install.sh first."; exit 1; }
 # shellcheck source=/dev/null
 source "$DIR/ocservice.conf"
+# shellcheck source=ocnames
+source "$DIR/ocnames" || exit 1
 
 EDITOR_CMD=${VISUAL:-${EDITOR:-$(command -v nano || command -v vi)}}
 G=$'\033[0;32m'; Y=$'\033[0;33m'; R=$'\033[0;31m'; N=$'\033[0m'
@@ -22,15 +24,24 @@ openssl_read() {
   fi
 }
 
+plural_days() {
+  if (( $1 == 1 )); then echo "1 day"; else echo "$1 days"; fi
+}
+
 expiry() {
-  local end days color
+  local end days color text
   end=$(date -d "$1" +%Y-%m-%d 2>/dev/null) || { echo "n/a"; return 1; }
-  days=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
+  days=$(( ($(date -u -d "$end" +%s) - $(date -u -d "$(date +%Y-%m-%d)" +%s)) / 86400 ))
   if   (( days <= 10 )); then color=$R
   elif (( days <= 30 )); then color=$Y
   else                        color=$G
   fi
-  printf '%sexpires in %s days (%s)%s' "$color" "$days" "$end" "$N"
+  if (( days < 0 )); then
+    text="expired $(plural_days $(( -days ))) ago · $end"
+  else
+    text="$(plural_days "$days") · $end"
+  fi
+  printf '%s%s%s' "$color" "$text" "$N"
   (( days > 30 ))
 }
 
@@ -44,18 +55,59 @@ cert_line() {
 crl_line() {
   local raw
   if [[ -z ${CRL_FILE:-} ]]; then
-    echo "${R}not configured — revoked certificates are accepted${N}"
+    echo "${R}not set — revocation off${N}"
     return
   fi
   raw=$(openssl_read "$CRL_FILE" crl -nextupdate -noout)
   raw=${raw#*=}
   if [[ -z $raw ]]; then echo "n/a"; return; fi
   if [[ $raw == NONE ]]; then echo "no expiry"; return; fi
-  if ! expiry "$raw"; then
-    echo
-    echo "                       renew: cd $EASYRSA_DIR && ./easyrsa gen-crl, then 7 — Reload"
+  expiry "$raw"
+  echo
+}
+
+ca_line() {
+  local raw
+  raw=$("$OPENSSL" x509 -in "$EASYRSA_DIR/pki/ca.crt" -enddate -noout 2>/dev/null)
+  if [[ -n $raw ]]; then expiry "${raw#*=}"; else echo "n/a"; fi
+  echo
+}
+
+expiring_line() {
+  local user end today soon total=0 expired=0
+  today=$(date +%Y-%m-%d)
+  soon=$(date -d '+30 days' +%Y-%m-%d)
+  if [[ ! -r $CERT_CACHE_FILE ]]; then echo "n/a"; return; fi
+  while IFS='|' read -r user _ end; do
+    [[ -n $user && $end =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
+    [[ $end > $soon ]] && continue
+    total=$((total + 1))
+    [[ $end < $today ]] && expired=$((expired + 1))
+  done < "$CERT_CACHE_FILE"
+  if (( total == 0 )); then
+    echo "${G}0${N}"
+  elif (( expired > 0 )); then
+    echo "${Y}$total${N} (${R}$expired expired${N})"
   else
-    echo
+    echo "${Y}$total${N}"
+  fi
+}
+
+renew_crl() {
+  easyrsa_setup
+  ca_unlock || return 1
+  if ! easyrsa_run gen-crl; then
+    echo "❌ CRL was not regenerated."
+    return 1
+  fi
+  if [[ -z ${CRL_FILE:-} ]]; then
+    echo "⚠️  CRL regenerated, but ocserv.conf has no 'crl' option — revocation is off."
+    return 0
+  fi
+  if occtl reload >/dev/null; then
+    echo "✅ CRL renewed and loaded: $(crl_line)"
+  else
+    echo "⚠️  CRL renewed, but occtl reload failed — ocserv applies it when it rereads the file."
   fi
 }
 
@@ -78,42 +130,62 @@ status_block() {
 
   echo "  ⚙️  Load:             $la1 / $la2 / $la3"
   awk -v u=$((mem_total - mem_avail)) -v t="$mem_total" 'BEGIN {printf "  💾 Memory:           %.1f GB / %.1f GB\n", u/1048576, t/1048576}'
-  echo "  -----------------------------------------"
+  echo "  $RULE_SUB"
   echo "  Status:              $status"
-  echo "  ⏱  Uptime:           $uptime"
-  echo "  👥 Active sessions:  $active"
-  echo "  📊 Total sessions:   $total"
-  echo "  ❌ Auth failures:    $failures"
-  echo "  🚫 Banned IPs:       $banned"
-  echo "  📥 RX:               $rx"
-  echo "  📤 TX:               $tx"
+  echo "  ⏱  Uptime:           ${uptime:-n/a}"
+  echo "  👥 Active sessions:  ${active:-n/a}"
+  echo "  📊 Total sessions:   ${total:-n/a}"
+  echo "  ❌ Auth failures:    ${failures:-n/a}"
+  echo "  🚫 Banned IPs:       ${banned:-n/a}"
+  echo "  📥 RX:               ${rx:-n/a}"
+  echo "  📤 TX:               ${tx:-n/a}"
   echo "  🔐 Server cert:      $(cert_line)"
-  [[ $AUTH_MODE != plain ]] && echo "  📜 CRL:              $(crl_line)"
+  if [[ $AUTH_MODE != plain ]]; then
+    echo "  🔏 CA:               $(ca_line)"
+    echo "  📜 CRL:              $(crl_line)"
+    echo "  ⏳ Expiring ≤30d:    $(expiring_line)"
+  fi
 }
 
 show_menu() {
   clear
-  echo "==========================================="
-  echo "       🔐 $SERVER_NAME — ocserv Tool"
-  echo "==========================================="
+  echo "$RULE_EQ"
+  echo "  🔐 $HEADER_TITLE"
+  echo "  $HEADER_COMPONENTS"
+  echo "$RULE_EQ"
   status_block
-  echo "==========================================="
+  echo "$RULE_EQ"
   echo "📋 Users:"
   [[ $AUTH_MODE != plain ]] && echo "  1 — Create certificate user"
   [[ $AUTH_MODE != cert  ]] && echo "  2 — Create login/password user"
   echo "  3 — User Management Center"
-  echo "-------------------------------------------"
+  echo "$RULE_DASH"
   echo "⚙️  Service:"
   echo "  4 — View ocserv log"
   echo "  5 — Edit ocserv.conf (sudo password required)"
   echo "  6 — Restart ocserv"
   echo "  7 — Reload configuration"
   echo "  8 — Active connections"
-  [[ $NAMES_ENABLED == yes ]] && echo "  9 — Edit name pool"
+  [[ $AUTH_MODE != plain ]] && echo "  9 — Renew CRL"
+  [[ $NAMES_ENABLED == yes ]] && echo "  n — Edit name pool"
   echo "  q — Quit"
-  echo "==========================================="
-  read -rp "Enter action: " ACTION
+  echo "$RULE_EQ"
+  read -rp "Enter action: " ACTION || { echo; exit 0; }
 }
+
+OCSERVICE_VERSION=$(ocservice_version)
+OCSERV_VERSION=$(ocserv_version)
+EASYRSA_VERSION=
+[[ $AUTH_MODE != plain ]] && EASYRSA_VERSION=$(easyrsa_version)
+UNKNOWN="${R}version unknown${N}"
+if [[ -n $OCSERVICE_VERSION ]]; then HEADER_TITLE="$SERVER_NAME — ocservice v$OCSERVICE_VERSION"; else HEADER_TITLE="$SERVER_NAME — ocservice $UNKNOWN"; fi
+HEADER_COMPONENTS="ocserv ${OCSERV_VERSION:-$UNKNOWN}"
+[[ $AUTH_MODE != plain ]] && HEADER_COMPONENTS+=" · easy-rsa ${EASYRSA_VERSION:-$UNKNOWN}"
+
+WIDTH=48
+printf -v RULE_EQ '%*s' "$WIDTH" ''; RULE_EQ=${RULE_EQ// /=}
+printf -v RULE_DASH '%*s' "$WIDTH" ''; RULE_DASH=${RULE_DASH// /-}
+RULE_SUB=${RULE_DASH:2}
 
 while true; do
   show_menu
@@ -166,6 +238,14 @@ while true; do
       pause
       ;;
     9)
+      if [[ $AUTH_MODE == plain ]]; then
+        echo "Certificate auth is disabled (AUTH_MODE=plain)."
+      else
+        renew_crl
+      fi
+      pause
+      ;;
+    n)
       if [[ $NAMES_ENABLED != yes ]]; then
         echo "Name pool is disabled (NAMES_ENABLED=no)."; pause
       else

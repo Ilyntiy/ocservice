@@ -20,7 +20,7 @@ if grep -q "^$USERNAME:" "$USER_FILE" 2>/dev/null; then
 fi
 
 while true; do
-  read -rp "Max simultaneous connections (0 = unlimited) [0]: " MAX_CONN
+  read -rp "Max simultaneous connections (0 = unlimited) [0]: " MAX_CONN || exit 1
   MAX_CONN=${MAX_CONN:-0}
   [[ $MAX_CONN =~ ^(0|[1-9][0-9]*)$ ]] && break
   echo "Error: enter a number (0 = unlimited)."

@@ -46,6 +46,16 @@ done
 SYSTEMCTL=$(command -v systemctl)
 OPENSSL=$(command -v openssl)
 
+VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9]+)?$'
+read_version() {
+  local v=""
+  [[ -r $1 ]] && { IFS= read -r v < "$1" || true; }
+  [[ $v =~ $VERSION_RE ]] && echo "$v"
+  return 0
+}
+NEW_VERSION=$(read_version "$REPO_DIR/VERSION")
+[[ -n $NEW_VERSION ]] || die "$REPO_DIR/VERSION is missing or invalid."
+
 oc_value() {
   sed -nE "/^[[:space:]]*$1[[:space:]]*=/{s/^[^=]*=[[:space:]]*//;s/[[:space:]]+\$//;s/^\"(.*)\"\$/\1/;p;q}" "$OCSERV_CONF"
 }
@@ -415,6 +425,8 @@ install_files() {
   done
   install -m 0644 -o "$REAL_USER" -g "$REAL_GROUP" -- "$REPO_DIR/bin/ocnames" "$INSTALL_DIR/ocnames"
   info "Installed: $INSTALL_DIR/ocnames"
+  install -m 0644 -o "$REAL_USER" -g "$REAL_GROUP" -- "$REPO_DIR/VERSION" "$INSTALL_DIR/VERSION"
+  info "Installed: $INSTALL_DIR/VERSION"
 
   if [[ ! -e $NAMES_FILE ]]; then
     if [[ -f $REPO_DIR/names ]]; then
@@ -638,7 +650,7 @@ setup_journal() {
     warn "Group $JOURNAL_GROUP not found — 'View ocserv log' may require root."
     return 0
   fi
-  if id -nG "$REAL_USER" | tr ' ' '\n' | grep -qx "$JOURNAL_GROUP"; then
+  if [[ " $(id -nG "$REAL_USER") " == *" $JOURNAL_GROUP "* ]]; then
     info "$REAL_USER is in $JOURNAL_GROUP"
   else
     usermod -aG "$JOURNAL_GROUP" "$REAL_USER"
@@ -701,11 +713,27 @@ fi
 if [[ -n $CONF_FILE ]]; then
   header "Existing installation found"
   info "Install directory: $INSTALL_DIR"
+  OLD_VERSION=$(read_version "$INSTALL_DIR/VERSION")
+  if [[ -z $OLD_VERSION && -e $INSTALL_DIR/VERSION ]]; then
+    info "Version: unknown → $NEW_VERSION"
+  elif [[ -z $OLD_VERSION ]]; then
+    info "Version: 1.3.0 or earlier → $NEW_VERSION"
+  elif [[ $OLD_VERSION == "$NEW_VERSION" ]]; then
+    info "Version: $NEW_VERSION (reinstall)"
+  else
+    info "Version: $OLD_VERSION → $NEW_VERSION"
+    old_base=${OLD_VERSION%%-*}
+    new_base=${NEW_VERSION%%-*}
+    if [[ $old_base != "$new_base" && $(printf '%s\n%s\n' "$old_base" "$new_base" | sort -V | sed -n 1p) == "$new_base" ]]; then
+      warn "$NEW_VERSION is older than the installed $OLD_VERSION."
+    fi
+  fi
   confirm "Update ocservice at $INSTALL_DIR?" || exit 0
   load_existing
   resolve_from_ocserv_conf
   validate
 else
+  info "Installing ocservice $NEW_VERSION"
   ask_fresh
   resolve_from_ocserv_conf
   validate
@@ -719,12 +747,15 @@ setup_journal
 cleanup_client_keys
 
 header "Done"
-info "Run: ocservice"
+info "ocservice $NEW_VERSION installed. Run: ocservice"
 if [[ $JOURNAL_ADDED == 1 ]]; then
   warn "Log out and back in for $JOURNAL_GROUP membership to take effect ('View ocserv log')."
 fi
 if [[ $AUTH_MODE != plain ]]; then
   info "Existing certificate users: run 'r — Rebuild certificate cache' in User Management Center."
+else
+  info "Tip: with client certificates mobile users connect without typing a password —"
+  info "     https://github.com/Ilyntiy/ocservice/blob/main/docs/certificates.md"
 fi
 echo
 echo "  To uninstall (back up cert_cache, names_used, user-history.log first):"
