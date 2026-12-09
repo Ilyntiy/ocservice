@@ -1,58 +1,72 @@
-<svg width="100%" viewBox="0 0 680 200" role="img" xmlns="http://www.w3.org/2000/svg">
-<title>ocservice banner</title>
-<desc>Terminal-style banner for ocservice — a bash toolkit for managing ocserv OpenConnect VPN</desc>
+<svg xml:space="preserve" width="100%" viewBox="0 0 680 216" role="img" xmlns="http://www.w3.org/2000/svg" xmlns:c2pa="http://c2pa.org/manifest">
+<title>ocservice</title>
+<desc>A GNOME terminal window running ocservice, a bash toolkit for managing ocserv OpenConnect VPN users and certificates</desc>
 <style>
-  .bg { fill: #0d1117; }
-  .tb { fill: #161b22; }
-  .dot1 { fill: #ff5f57; }
-  .dot2 { fill: #febc2e; }
-  .dot3 { fill: #28c840; }
-  .prompt { fill: #3fb950; font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 13px; }
-  .cmd { fill: #e6edf3; font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 13px; }
-  .kw { fill: #79c0ff; font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 13px; }
-  .str { fill: #a5d6ff; font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 13px; }
-  .grn { fill: #3fb950; font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 13px; }
-  .muted { fill: #8b949e; font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 13px; }
-  .title { fill: #3fb950; font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 22px; font-weight: bold; }
-  .sub { fill: #8b949e; font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace; font-size: 12px; }
-  .cursor { fill: #3fb950; }
+  text { font-family: 'JetBrains Mono', 'Fira Code', 'DejaVu Sans Mono', 'Liberation Mono', Menlo, Consolas, monospace; font-size: 13px; fill: #e6edf3; white-space: pre; }
+  .win { fill: #1d1d20; stroke: #ffffff1f; }
+  .hb { fill: #2e2e32; }
+  .hbline { stroke: #00000080; }
+  .wtitle { font-family: 'Adwaita Sans', Cantarell, Inter, 'Noto Sans', 'DejaVu Sans', sans-serif; font-weight: bold; fill: #ffffff; }
+  .btn { fill: #ffffff1a; }
+  .ico { stroke: #ffffff; stroke-width: 1.5; stroke-linecap: round; fill: none; }
+  .prompt { fill: #3fb950; }
+  .path { fill: #79c0ff; }
+  .muted { fill: #8b949e; }
+  .str { fill: #a5d6ff; }
+  .grn { fill: #3fb950; }
+  .title { fill: #3fb950; font-size: 22px; font-weight: bold; }
+  .sub { fill: #8b949e; font-size: 12px; }
+
+  .ch, .ln { animation: show 0.01s linear both; }
+  .ch:nth-child(1) { animation-delay: 0.60s; }
+  .ch:nth-child(2) { animation-delay: 0.68s; }
+  .ch:nth-child(3) { animation-delay: 0.76s; }
+  .ch:nth-child(4) { animation-delay: 0.84s; }
+  .ch:nth-child(5) { animation-delay: 0.92s; }
+  .ch:nth-child(6) { animation-delay: 1.00s; }
+  .ch:nth-child(7) { animation-delay: 1.08s; }
+  .ch:nth-child(8) { animation-delay: 1.16s; }
+  .ch:nth-child(9) { animation-delay: 1.24s; }
+  .l1 { animation-delay: 1.70s; }
+  .l2 { animation-delay: 1.85s; }
+  .l3 { animation-delay: 1.95s; }
+  .l4 { animation-delay: 2.05s; }
+  .l5 { animation-delay: 2.25s; }
+  .l6 { animation-delay: 2.40s; }
+  .cursor { animation: blink 1.2s step-end infinite; }
+  @keyframes show { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ch, .ln, .cursor { animation: none; }
+  }
 </style>
 
-<rect width="680" height="200" rx="10" class="bg"/>
-<rect x="0" y="0" width="680" height="36" rx="10" class="tb"/>
-<rect x="0" y="18" width="680" height="18" class="tb"/>
+<rect x="0.5" y="0.5" width="679" height="215" rx="12" class="win"/>
+<path d="M0.5 40 V12.5 A12 12 0 0 1 12.5 0.5 H667.5 A12 12 0 0 1 679.5 12.5 V40 Z" class="hb"/>
+<line x1="0.5" y1="40.5" x2="679.5" y2="40.5" class="hbline"/>
 
-<circle cx="24" cy="18" r="6" class="dot1"/>
-<circle cx="44" cy="18" r="6" class="dot2"/>
-<circle cx="64" cy="18" r="6" class="dot3"/>
+<text x="340" y="25" text-anchor="middle" class="wtitle">admin@vpn: ~</text>
 
-<text x="340" y="23" text-anchor="middle" class="muted">ocservice</text>
+<circle cx="588" cy="20.5" r="11" class="btn"/>
+<path d="M584 20.5 H592" class="ico"/>
+<circle cx="618" cy="20.5" r="11" class="btn"/>
+<rect x="614" y="16.5" width="8" height="8" rx="1" class="ico"/>
+<circle cx="648" cy="20.5" r="11" class="btn"/>
+<path d="M644.5 17 L651.5 24 M651.5 17 L644.5 24" class="ico"/>
 
-<text x="40" y="68" class="prompt">root@vpn</text>
-<text x="103" y="68" class="muted">:</text>
-<text x="112" y="68" class="kw">~/bin/ocservice</text>
-<text x="232" y="68" class="muted">$</text>
-<text x="244" y="68" class="cmd"> ocservice</text>
+<text x="40" y="72"><tspan class="prompt">admin@vpn</tspan><tspan class="muted">:</tspan><tspan class="path">~</tspan><tspan class="muted">$ </tspan><tspan><tspan class="ch">o</tspan><tspan class="ch">c</tspan><tspan class="ch">s</tspan><tspan class="ch">e</tspan><tspan class="ch">r</tspan><tspan class="ch">v</tspan><tspan class="ch">i</tspan><tspan class="ch">c</tspan><tspan class="ch">e</tspan></tspan></text>
 
-<text x="40" y="96" class="grn">[+]</text>
-<text x="68" y="96" class="cmd">ocserv </text>
-<text x="116" y="96" class="muted">running ·</text>
-<text x="190" y="96" class="str">uptime 14d</text>
-<text x="280" y="96" class="muted">· sessions</text>
-<text x="356" y="96" class="str">12</text>
-<text x="374" y="96" class="muted">· RX/TX</text>
-<text x="432" y="96" class="str">4.2 GB / 1.1 GB</text>
+<text x="40" y="100" class="ln l1"><tspan class="grn">[+]</tspan> ocserv <tspan class="muted">running ·</tspan> <tspan class="str">uptime 14d</tspan> <tspan class="muted">· sessions</tspan> <tspan class="str">12</tspan> <tspan class="muted">· RX/TX</tspan> <tspan class="str">4.2 GB / 1.1 GB</tspan></text>
 
-<text x="40" y="124" class="muted">1  Create certificate user</text>
-<text x="40" y="144" class="muted">2  Create login user</text>
-<text x="40" y="164" class="muted">3  User Management Center</text>
+<text x="40" y="128" class="ln l2 muted">1  Create certificate user</text>
+<text x="40" y="148" class="ln l3 muted">2  Create login user</text>
+<text x="40" y="168" class="ln l4 muted">3  User Management Center</text>
+<text x="40" y="196" class="ln l5">Enter action: <tspan class="grn cursor">█</tspan></text>
 
-<text x="400" y="124" class="title">ocservice</text>
-<text x="400" y="148" class="sub">manage ocserv VPN users</text>
-<text x="400" y="166" class="sub">cert · plain · both auth modes</text>
-<text x="400" y="184" class="sub">github.com/Ilyntiy/ocservice</text>
-
-<rect x="40" y="176" width="8" height="14" rx="1" class="cursor">
-  <animate attributeName="opacity" values="1;0;1" dur="1.2s" repeatCount="indefinite"/>
-</rect>
-</svg>
+<g class="ln l6">
+  <text x="370" y="132" class="title">ocservice</text>
+  <text x="370" y="156" class="sub">manage ocserv users and certificates</text>
+  <text x="370" y="174" class="sub">renew · revoke · CRL</text>
+  <text x="370" y="192" class="sub">cert · plain · both auth modes</text>
+</g>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo2NzAyNTJjMC03NjQ0LTRjMzUtODk0Mi1lN2Q5NmIzZTI4YzYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaLQT4FT5bjX4FN8payYw22AAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo2NTBhMDdlMy00OWZlLTQxNGYtOWRlYi05ZWNkOTQxYTcwNmZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoM0HcM5yieIQkFZ5J0RsB7QAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgggUI2D9bWJn9sJR9B0iWpNlYUqWtE7LFbYFOsEaL1NsykZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaJzpczfFNXgaGeatWJR1wQAAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYILtSVrI+E/fL82wH2UVx1v9jvkuY7g5nGz+6SWaDrHKNZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQ+cZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjY3MDI1MmMwLTc2NDQtNGMzNS04OTQyLWU3ZDk2YjNlMjhjNi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjA4NDc2N2E0LWIyYWItNGQwOC1hYTJmLTIzYTVmYTE4NzQzOXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCBQjYP1tYmf2wlH0HSJak2VhSpa0TssVtgU6wRovU2zKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggmR95+eXFvo+ElIpclBJtX/4V0+hfSSST10cj6irmYSWiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggSqnRc/XcQT93C6QMR5RsIwUjBTHQzhzbjdNx5S0YMyB0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQCgwYGXrEM8Dp3EywOXrL50MjrakU1PC0wA+qutug2a7L3R3zEkWDlVQeWJ14lshuzqa1+3gqa3Pa1jbOjND9Nk=</c2pa:manifest></metadata></svg>
