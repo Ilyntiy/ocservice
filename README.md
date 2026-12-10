@@ -85,7 +85,7 @@ ocservice runs as the admin user. Root is used only through these sudo rules:
 - `occtl` is always called with `-n` (no pager): a pager started as root can spawn a root shell.
 - Editing `ocserv.conf` is equivalent to root access (`connect-script`), so it is never passwordless.
 - Logs are read through `systemd-journal` group membership, not sudo.
-- The client private key is deleted right after the `.p12` export — the certificate alone is enough for revocation. `.p12` files are written through a temporary file with mode 600 in a 700 directory.
+- The client private key is deleted with `shred` right after the `.p12` export — the certificate alone is enough for revocation. On SSDs and copy-on-write file systems (btrfs, ZFS) `shred` cannot guarantee that the old blocks are gone; use full-disk encryption if that matters. If the key cannot be deleted, ocservice shows its path. `.p12` files are written through a temporary file with mode 600 in a 700 directory.
 - `.p12` passwords and the CA passphrase are passed to OpenSSL and easy-rsa through the environment, not the command line.
 
 ---
@@ -113,7 +113,7 @@ No changes to your layout or configuration are needed. The main menu keeps items
 It also:
 - moves `user-history.log` from the ocserv prefix to the install directory;
 - offers to return the `ocserv.conf` directory to root if an earlier version changed its owner;
-- offers to securely delete leftover client private keys — client certificates only, the CA key and the server key are never touched.
+- offers to delete (`shred`) leftover client private keys — client certificates only, the CA key and the server key are never touched.
 
 ---
 

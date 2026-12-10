@@ -8,6 +8,7 @@ source "$DIR/ocservice.conf"
 # shellcheck source=ocnames
 source "$DIR/ocnames" || exit 1
 
+password_length_ok || exit 1
 easyrsa_setup
 ca_unlock || exit 1
 
@@ -38,20 +39,25 @@ if ! EASYRSA_CERT_EXPIRE=$CERT_DAYS easyrsa_run build-client-full "$USERNAME" no
 fi
 echo "✅ Certificate issued."
 
-write_config_per_user "$USERNAME" "$MAX_CONN"
-cert_cache_set "$USERNAME"
+write_config_per_user "$USERNAME" "$MAX_CONN" ||
+  warn_later "⚠️  $CONFIG_PER_USER/$USERNAME not written — max-same-clients = $MAX_CONN is not applied." \
+             "   Set it in User Management Center → Edit config."
+cert_cache_set "$USERNAME" ||
+  warn_later "⚠️  Certificate cache not updated — use r — Rebuild certificate cache in User Management Center."
 dates=$("$OPENSSL" x509 -in "$EASYRSA_DIR/pki/issued/$USERNAME.crt" -noout -startdate -enddate)
 START=$(sed -n 's/^notBefore=//p' <<< "$dates")
 END=$(sed -n 's/^notAfter=//p' <<< "$dates")
-echo "[cert-created] $(date '+%Y-%m-%d %H:%M') | $USERNAME | $START -> $END" >> "$USER_HISTORY"
+echo "[cert-created] $(date '+%Y-%m-%d %H:%M') | $USERNAME | $START -> $END" >> "$USER_HISTORY" ||
+  warn_later "⚠️  History not written: $USER_HISTORY"
 
 if ! export_p12 "$USERNAME"; then
   echo "Error: .p12 export failed. The private key is kept in $EASYRSA_DIR/pki/private/."
   echo "Retry from User Management Center: select '$USERNAME' → Export .p12."
+  print_warnings
   read -rp "Press Enter to return to menu..." _
   exit 1
 fi
-shred_client_key "$USERNAME"
+keymsg=$(shred_client_key "$USERNAME") || warn_later "$keymsg"
 PASSWORD=$P12_PASSWORD
 
 echo
@@ -65,5 +71,6 @@ echo "🌐 Gateway:              $SERVER_URL"
 [[ -n $DOCS_URL ]] && echo "📘 Docs / channel:       $DOCS_URL"
 echo "================================================"
 echo
+print_warnings
 
 read -rp "Press Enter to return to menu..." _

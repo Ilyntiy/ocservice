@@ -13,6 +13,8 @@ if [[ $AUTH_MODE == cert ]]; then
   exit 1
 fi
 
+password_length_ok || exit 1
+
 pick_username
 if grep -q "^$USERNAME:" "$USER_FILE" 2>/dev/null; then
   echo "Error: user '$USERNAME' already exists in $USER_FILE"
@@ -26,15 +28,18 @@ while true; do
   echo "Error: enter a number (0 = unlimited)."
 done
 
-PASSWORD=$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "$PASSWORD_LENGTH")
+PASSWORD=$(gen_password) || exit 1
 
 if ! printf '%s\n%s\n' "$PASSWORD" "$PASSWORD" | "$OCPASSWD" -c "$USER_FILE" "$USERNAME"; then
   echo "Error: failed to create user."
   exit 1
 fi
 
-write_config_per_user "$USERNAME" "$MAX_CONN"
-echo "[login-created] $(date '+%Y-%m-%d %H:%M') | $USERNAME" >> "$USER_HISTORY"
+write_config_per_user "$USERNAME" "$MAX_CONN" ||
+  warn_later "⚠️  $CONFIG_PER_USER/$USERNAME not written — max-same-clients = $MAX_CONN is not applied." \
+             "   Set it in User Management Center → Edit config."
+echo "[login-created] $(date '+%Y-%m-%d %H:%M') | $USERNAME" >> "$USER_HISTORY" ||
+  warn_later "⚠️  History not written: $USER_HISTORY"
 
 echo
 echo "================================================"
@@ -45,5 +50,6 @@ echo "🌐 Gateway:         $SERVER_URL"
 [[ -n $DOCS_URL ]] && echo "📘 Docs / channel:  $DOCS_URL"
 echo "================================================"
 echo
+print_warnings
 
 read -rp "Press Enter to return to menu..." _

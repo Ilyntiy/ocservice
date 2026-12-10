@@ -287,6 +287,9 @@ load_existing() {
   fi
 
   PASSWORD_LENGTH=${PASSWORD_LENGTH:-20}
+  if [[ ! $PASSWORD_LENGTH =~ ^[1-9][0-9]*$ ]] || (( PASSWORD_LENGTH < 8 )); then
+    die "PASSWORD_LENGTH in $CONF_FILE must be a number of at least 8."
+  fi
   SERVER_URL=${SERVER_URL:-}
   DOCS_URL=${DOCS_URL:-}
   NAMES_ENABLED=${NAMES_ENABLED:-yes}
@@ -692,9 +695,17 @@ cleanup_client_keys() {
   warn "Unencrypted private keys found for ${#names[@]} client certificate(s):"
   printf '        %s\n' "${names[@]}"
   info "They are not needed after the .p12 export. .p12 files are kept."
-  if confirm "Securely delete these private keys?"; then
-    shred -u -- "${files[@]}"
-    info "Deleted ${#files[@]} file(s)."
+  if confirm "Delete these private keys (shred)?"; then
+    local left=()
+    for f in "${files[@]}"; do
+      shred -u -- "$f" || left+=("$f")
+    done
+    if (( ${#left[@]} )); then
+      warn "Could not delete ${#left[@]} file(s) — remove them manually:"
+      printf '        %s\n' "${left[@]}"
+    else
+      info "Deleted ${#files[@]} file(s)."
+    fi
   else
     info "Skipped."
   fi

@@ -98,10 +98,42 @@ easyrsa_revoke() {
 remove_line() {
   local file=$1 tmp
   [[ -f $file ]] || return 0
-  tmp=$(mktemp "$file.XXXXXX")
-  awk -v k="$2" -v mode="$3" '(mode == "cache") ? index($0, k "|") != 1 : $0 != k' "$file" > "$tmp"
-  chmod --reference="$file" -- "$tmp"
-  mv -- "$tmp" "$file"
+  if tmp=$(mktemp "$file.XXXXXX"); then
+    if awk -v k="$2" -v mode="$3" '(mode == "cache") ? index($0, k "|") != 1 : $0 != k' "$file" > "$tmp" &&
+       chmod --reference="$file" -- "$tmp" && mv -- "$tmp" "$file"; then
+      return 0
+    fi
+    rm -f -- "$tmp"
+  fi
+  echo "⚠️  Cannot update $file."
+  return 1
+}
+
+password_length_ok() {
+  [[ $PASSWORD_LENGTH =~ ^[1-9][0-9]*$ ]] && (( PASSWORD_LENGTH >= 8 )) && return 0
+  echo "❌ PASSWORD_LENGTH in $DIR/ocservice.conf must be a number of at least 8."
+  return 1
+}
+
+gen_password() {
+  local p
+  password_length_ok >&2 || return 1
+  p=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "$PASSWORD_LENGTH")
+  if (( ${#p} != PASSWORD_LENGTH )); then
+    echo "❌ Password generation failed." >&2
+    return 1
+  fi
+  printf '%s' "$p"
+}
+
+_WARNS=()
+warn_later() { _WARNS+=("$@"); }
+print_warnings() {
+  local w
+  for w in "${_WARNS[@]}"; do printf '%s\n' "$w"; done
+  (( ${#_WARNS[@]} )) && echo
+  _WARNS=()
+  return 0
 }
 
 export_p12() {
@@ -110,7 +142,7 @@ export_p12() {
     "OpenSSL 1."*|LibreSSL*) ;;
     *) legacy=(-legacy) ;;
   esac
-  P12_PASSWORD=$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "$PASSWORD_LENGTH")
+  P12_PASSWORD=$(gen_password) || return 1
   tmp=$(mktemp "$VPN_CLIENTS_DIR/.$user.p12.XXXXXX") || return 1
   if ! P12_PASS=$P12_PASSWORD "$OPENSSL" pkcs12 -export \
       -in "$EASYRSA_DIR/pki/issued/$user.crt" \
@@ -125,15 +157,25 @@ export_p12() {
     rm -f -- "$tmp"
     return 1
   fi
-  mv -f -- "$tmp" "$VPN_CLIENTS_DIR/$user.p12"
+  if ! mv -f -- "$tmp" "$VPN_CLIENTS_DIR/$user.p12"; then
+    rm -f -- "$tmp"
+    return 1
+  fi
 }
 
 shred_client_key() {
-  local f
+  local f rc=0 found
   for f in "$EASYRSA_DIR/pki/private/$1.key" "$EASYRSA_DIR/pki/inline/private/$1.inline" "$EASYRSA_DIR/pki/inline/$1.inline"; do
-    [[ -f $f ]] && grep -q "PRIVATE KEY" -- "$f" && shred -u -- "$f"
+    [[ -f $f ]] || continue
+    grep -q "PRIVATE KEY" -- "$f"
+    found=$?
+    (( found == 1 )) && continue
+    if (( found > 1 )) || ! shred -u -- "$f"; then
+      echo "⚠️  Private key could not be removed: $f"
+      rc=1
+    fi
   done
-  return 0
+  return "$rc"
 }
 
 check_user_config() {
@@ -258,7 +300,7 @@ cert_cache_set() {
   dates=$("$OPENSSL" x509 -in "$EASYRSA_DIR/pki/issued/$user.crt" -noout -startdate -enddate) || return 1
   start=$(date -d "$(sed -n 's/^notBefore=//p' <<< "$dates")" +%Y-%m-%d)
   end=$(date -d "$(sed -n 's/^notAfter=//p' <<< "$dates")" +%Y-%m-%d)
-  remove_line "$CERT_CACHE_FILE" "$user" cache
+  remove_line "$CERT_CACHE_FILE" "$user" cache || return 1
   echo "$user|$start|$end" >> "$CERT_CACHE_FILE"
 }
 

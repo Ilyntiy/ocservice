@@ -76,17 +76,17 @@ delete_user() {
   [[ $confirm == [yY] ]] || { echo "Cancelled."; return; }
 
   if [[ $type == nocert ]]; then
-    shred_client_key "$user"
+    shred_client_key "$user" || { echo "❌ User not deleted."; return 1; }
     [[ -f $EASYRSA_DIR/pki/reqs/$user.req ]] && rm -f -- "$EASYRSA_DIR/pki/reqs/$user.req"
     rm -f -- "$VPN_CLIENTS_DIR/$user.p12"
-    remove_line "$CERT_CACHE_FILE" "$user" cache
+    remove_line "$CERT_CACHE_FILE" "$user" cache || echo "   Use r — Rebuild certificate cache."
   elif [[ $type == cert ]]; then
     if ! is_client_cert "$user"; then
       echo "❌ '$user' is not a client certificate — refusing to revoke it here."
       return 1
     fi
     ca_unlock || { echo "❌ User not deleted."; return 1; }
-    shred_client_key "$user"
+    shred_client_key "$user" || { echo "❌ User not deleted."; return 1; }
     if ! easyrsa_revoke "$user" cessationOfOperation; then
       echo "❌ Revocation failed — user not deleted."
       return 1
@@ -98,7 +98,7 @@ delete_user() {
     fi
     occtl reload >/dev/null || echo "⚠️  occtl reload failed — the new CRL applies when ocserv rereads it."
     rm -f -- "$VPN_CLIENTS_DIR/$user.p12"
-    remove_line "$CERT_CACHE_FILE" "$user" cache
+    remove_line "$CERT_CACHE_FILE" "$user" cache || echo "   Use r — Rebuild certificate cache."
   else
     if ! "$OCPASSWD" -d -c "$USER_FILE" "$user"; then
       echo "❌ ocpasswd failed — user not deleted."
@@ -178,15 +178,16 @@ has_revoked_cert() {
 }
 
 finish_export() {
-  local user=$1 event=$2 end
+  local user=$1 event=$2 end keymsg
   if ! export_p12 "$user"; then
     echo "❌ .p12 export failed. The private key is kept in $EASYRSA_DIR/pki/private/."
     echo "   Select '$user' again → Export .p12 to retry."
     return 1
   fi
-  shred_client_key "$user"
-  cert_cache_set "$user"
-  [[ -f $CONFIG_PER_USER/$user ]] || write_config_per_user "$user"
+  keymsg=$(shred_client_key "$user") || warn_later "$keymsg"
+  cert_cache_set "$user" || warn_later "⚠️  Certificate cache not updated — use r — Rebuild certificate cache."
+  [[ -f $CONFIG_PER_USER/$user ]] || write_config_per_user "$user" ||
+    warn_later "⚠️  $CONFIG_PER_USER/$user not written — create it with 1 — Edit config."
   if has_revoked_cert "$user"; then
     if easyrsa_run gen-crl; then
       occtl reload >/dev/null || echo "⚠️  occtl reload failed — ocserv applies the CRL when it rereads the file."
@@ -195,7 +196,8 @@ finish_export() {
     fi
   fi
   end=$(awk -F'|' -v u="$user" '$1 == u { e = $3 } END { print e }' "$CERT_CACHE_FILE")
-  echo "[$event] $(date '+%Y-%m-%d %H:%M') | $user | valid until $end" >> "$USER_HISTORY"
+  echo "[$event] $(date '+%Y-%m-%d %H:%M') | $user | valid until $end" >> "$USER_HISTORY" ||
+    warn_later "⚠️  History not written: $USER_HISTORY"
   echo
   echo "================================================"
   echo "👤 Username:             $user"
@@ -205,6 +207,7 @@ finish_export() {
   echo "🌐 Gateway:              $SERVER_URL"
   [[ -n $DOCS_URL ]] && echo "📘 Docs / channel:       $DOCS_URL"
   echo "================================================"
+  print_warnings
 }
 
 renew_cert() {
@@ -221,6 +224,7 @@ renew_cert() {
     echo "❌ Cannot write to $VPN_CLIENTS_DIR."
     return 1
   fi
+  password_length_ok || return 1
   while true; do
     read -rp "New certificate validity in days [365]: " days
     days=${days:-365}
@@ -237,7 +241,7 @@ renew_cert() {
   ca_unlock || return 1
 
   if (( issued )); then
-    shred_client_key "$user"
+    shred_client_key "$user" || { echo "❌ Renewal stopped — nothing changed."; return 1; }
     if ! easyrsa_revoke "$user" superseded; then
       echo "❌ Revocation failed — nothing changed."
       return 1
@@ -267,6 +271,7 @@ renew_cert() {
 
 export_pending() {
   local user=$1
+  password_length_ok || return 1
   if has_revoked_cert "$user"; then
     ca_unlock || return 1
   fi
